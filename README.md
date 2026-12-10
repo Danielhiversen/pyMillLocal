@@ -29,7 +29,7 @@ These features are currently supported:
 - set open-window detection settings (`POST /open-window`)
 - read limited heating power (`GET /limited-heating-power`)
 - read limited heating power when available (`fetch_optional_limited_heating_power()`)
-- inspect observed lock and heating power limit support
+- inspect whether the lock and heating power limit endpoints have answered (`supports_*`)
 - read operation mode (`GET /operation-mode`)
 - set limited heating power (`POST /limited-heating-power`)
 - read display temperature unit (`GET /display-unit`)

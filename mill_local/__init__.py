@@ -138,6 +138,13 @@ def _from_unix_minutes(minutes: int) -> datetime | None:
     return datetime.fromtimestamp(minutes * 60, tz=UTC)
 
 
+def _identity(status) -> tuple | None:
+    """Return what tells one device and API version from another."""
+    if not isinstance(status, dict):
+        return None
+    return tuple(status.get(key) for key in ("name", "mac_address", "version"))
+
+
 class Mill:
     """Mill data handler."""
 
@@ -150,28 +157,22 @@ class Mill:
         self.url = "http://" + self.device_ip
         self._timeout_seconds = timeout_seconds
         self._status = {}
-        self._supports_locks: bool | None = None
-        self._supports_limited_heating_power: bool | None = None
+        self._supported: dict[str, bool] = {}
 
     @property
     def supports_child_lock(self) -> bool | None:
-        """Return True after observing lock status, or None if not yet known."""
-        return self._supports_locks
+        """Return whether the child lock endpoint answered, or None if unknown."""
+        return self._supported.get("child-lock")
 
     @property
     def supports_commercial_lock(self) -> bool | None:
-        """Return True after observing lock status, or None if not yet known."""
-        return self._supports_locks
+        """Return whether the commercial lock endpoint answered, or None if unknown."""
+        return self._supported.get("commercial-lock")
 
     @property
     def supports_limited_heating_power(self) -> bool | None:
-        """Return support observed by the optional getter, or None if unknown."""
-        return self._supports_limited_heating_power
-
-    def _reset_capabilities(self) -> None:
-        """Forget observations from a previous connection or device version."""
-        self._supports_locks = None
-        self._supports_limited_heating_power = None
+        """Return whether the power limit endpoint answered, or None if unknown."""
+        return self._supported.get("limited-heating-power")
 
     @property
     def version(self) -> str:
@@ -266,7 +267,7 @@ class Mill:
 
     async def connect(self) -> dict:
         """Connect to the device and return its status."""
-        self._reset_capabilities()
+        self._supported.clear()
         return await self.get_status()
 
     async def fetch_predictive_heating_type(self) -> PredictiveHeatingType:
@@ -286,11 +287,8 @@ class Mill:
     async def get_status(self) -> dict:
         """Get status summary of the device."""
         status = await self._get_request("status")
-        if any(
-            status.get(key) != self._status.get(key)
-            for key in ("name", "mac_address", "version")
-        ):
-            self._reset_capabilities()
+        if _identity(status) != _identity(self._status):
+            self._supported.clear()
         self._status = status
         return self._status
 
@@ -313,14 +311,7 @@ class Mill:
 
     async def fetch_heater_and_sensor_data(self) -> dict:
         """Get current heater state and control status."""
-        response = await self._get_request("control-status")
-        if isinstance(response, dict) and response.get("lock_active") in (
-            "No lock",
-            "Child lock",
-            "Commercial lock",
-        ):
-            self._supports_locks = True
-        return response
+        return await self._get_request("control-status")
 
     async def fetch_controller_type(self) -> ControllerType:
         """Get the regulator type that controls the heating."""
@@ -367,32 +358,25 @@ class Mill:
     async def fetch_optional_limited_heating_power(self) -> int | None:
         """Read the limit, or return None when the endpoint is unsupported.
 
-        Cache HTTP 404 until reconnect or an observed identity/version change.
-        Other errors propagate and can be retried without losing known support.
-        Malformed successful responses raise ValueError. No writes are made.
+        After HTTP 404 this returns None without a request, until a reconnect,
+        a changed device identity, or a successful read or write of the limit.
+        Malformed successful responses raise ValueError.
         """
-        if self._supports_limited_heating_power is False:
+        if self.supports_limited_heating_power is False:
             return None
         try:
             percentage = await self.fetch_limited_heating_power()
+        except aiohttp.ContentTypeError as err:
+            raise ValueError("Invalid heating power limit response") from err
         except aiohttp.ClientResponseError as err:
-            # Includes ContentTypeError for devices returning an HTML 404.
-            if isinstance(err, aiohttp.ContentTypeError) and 200 <= err.status < 300:
-                raise ValueError("Invalid heating power limit response") from err
             if err.status != HTTPStatus.NOT_FOUND:
                 raise
-            self._supports_limited_heating_power = False
             return None
         except (KeyError, TypeError, ValueError) as err:
             raise ValueError("Invalid heating power limit response") from err
 
-        if (
-            isinstance(percentage, bool)
-            or not isinstance(percentage, int)
-            or not 10 <= percentage <= 100
-        ):
+        if isinstance(percentage, bool) or not isinstance(percentage, int):
             raise ValueError("Invalid heating power limit response")
-        self._supports_limited_heating_power = True
         return percentage
 
     async def set_limited_heating_power(self, percentage: int) -> None:
@@ -527,26 +511,7 @@ class Mill:
             async with self.websession.post(
                 url=f"{self.url}/{command}", data=json.dumps(payload)
             ) as response:
-                # Since body is not available when using raise_for_status=True, we use raise_for_status()
-                json_response = await response.json()
-
-                # Guard in case response body is missing and Error is raised
-                if json_response is None:
-                    json_response = {"status": ""}
-
-                try:
-                    response.raise_for_status()
-                except aiohttp.ClientResponseError:
-                    _LOGGER.error(
-                        "POST request to '%s' failed with status code: '%s (%s)' and status message: '%s'",
-                        command,
-                        response.status,
-                        response.reason,
-                        json_response.get(
-                            "status", ""
-                        ),  # Guard in case status property is missing in body
-                    )
-                    raise
+                await self._read_json("POST", command, response)
 
     async def _get_request(
         self, command: str, payload: dict | None = None
@@ -558,27 +523,43 @@ class Mill:
             async with self.websession.get(
                 url=f"{self.url}/{command}", **kwargs
             ) as response:
-                # Since body is not available when using raise_for_status=True, we use raise_for_status()
-                json_response = await response.json()
+                return await self._read_json("GET", command, response)
 
-                # Guard in case response body is missing and Error is raised
-                if json_response is None:
-                    json_response = {"status": ""}
+    async def _read_json(self, method: str, command: str, response) -> dict:
+        """Return the JSON body, or raise for an error status."""
+        missing = response.status == HTTPStatus.NOT_FOUND
+        if missing:
+            self._supported[command] = False
 
-                try:
-                    response.raise_for_status()
-                    return json_response
-                except aiohttp.ClientResponseError:
-                    _LOGGER.error(
-                        "GET request to '%s' failed with status code: '%s (%s)' and status message: '%s'",
-                        command,
-                        response.status,
-                        response.reason,
-                        json_response.get(
-                            "status", ""
-                        ),  # Guard in case status property is missing in body
-                    )
-                    raise
+        # Since body is not available when using raise_for_status=True, we use raise_for_status()
+        try:
+            json_response = await response.json()
+        except (aiohttp.ContentTypeError, ValueError):
+            # The error status says more than an error body that is not JSON.
+            response.raise_for_status()
+            raise
+
+        # Guard in case response body is missing and Error is raised
+        if json_response is None:
+            json_response = {"status": ""}
+
+        try:
+            response.raise_for_status()
+        except aiohttp.ClientResponseError:
+            _LOGGER.log(
+                logging.DEBUG if missing else logging.ERROR,
+                "%s request to '%s' failed with status code: '%s (%s)' and status message: '%s'",
+                method,
+                command,
+                response.status,
+                response.reason,
+                json_response.get(
+                    "status", ""
+                ),  # Guard in case status property is missing in body
+            )
+            raise
+        self._supported[command] = True
+        return json_response
 
 
 class MillOilHeater(Mill):
