@@ -150,6 +150,37 @@ class Mill:
             command="temperature-calibration-offset", payload={"value": offset}
         )
 
+    async def fetch_open_window(self) -> dict:
+        """Get the open-window detection settings and state."""
+        return await self._get_request("open-window")
+
+    async def set_open_window(
+        self,
+        *,
+        enabled: bool,
+        drop_temperature_threshold: float,
+        drop_time_range: int,
+        increase_temperature_threshold: float,
+        increase_time_range: int,
+        max_time: int,
+    ) -> None:
+        """Set the open-window detection settings.
+
+        Thresholds are in degrees Celsius. Times are in seconds.
+        """
+        # The device rejects the request unless every setting is present.
+        await self._post_request(
+            command="open-window",
+            payload={
+                "enabled": enabled,
+                "drop_temperature_threshold": drop_temperature_threshold,
+                "drop_time_range": drop_time_range,
+                "increase_temperature_threshold": increase_temperature_threshold,
+                "increase_time_range": increase_time_range,
+                "max_time": max_time,
+            },
+        )
+
     async def _set_operation_mode(self, mode: OperationMode) -> None:
         """Set heater operation mode."""
         _LOGGER.debug("Setting operation mode to: '%s'", mode.value)
