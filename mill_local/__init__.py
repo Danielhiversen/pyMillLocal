@@ -115,6 +115,23 @@ class Mill:
         """Set operation mode to 'off'."""
         await self._set_operation_mode(OperationMode.OFF)
 
+    async def fetch_vacation_mode(self) -> dict:
+        """Get the vacation mode start and end time."""
+        return await self._get_request("vacation-mode")
+
+    async def set_vacation_mode(self, start_timestamp: int, end_timestamp: int) -> None:
+        """Set the vacation mode start and end time.
+
+        Times are Unix time in minutes. Use 0 for both to turn vacation mode off.
+        """
+        await self._post_request(
+            command="vacation-mode",
+            payload={
+                "start_timestamp": start_timestamp,
+                "end_timestamp": end_timestamp,
+            },
+        )
+
     async def connect(self) -> dict:
         """Connect to the device and return its status."""
         return await self.get_status()

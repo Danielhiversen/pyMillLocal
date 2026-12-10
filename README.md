@@ -18,6 +18,8 @@ These features are currently supported:
 - read target temperature for Normal, Comfort, Sleep and Away types (`GET /set-temperature`)
 - set target temperature for Normal, Comfort, Sleep and Away types (`POST /set-temperature`)
 - set operation mode to `Control individually` and `Off` (`POST /operation-mode`)
+- read vacation mode start and end time (`GET /vacation-mode`)
+- set vacation mode start and end time (`POST /vacation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
 - read open-window detection settings and state (`GET /open-window`)
