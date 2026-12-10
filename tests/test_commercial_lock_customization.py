@@ -2,7 +2,7 @@
 
 import json
 
-from mill_local import Mill
+from mill_local import CommercialLockCustomization, Mill
 
 from .conftest import load_fixture
 
@@ -11,12 +11,17 @@ URL = f"http://{ADDRESS}/commercial-lock-customization"
 
 
 async def test_fetch_commercial_lock_customization(mocked_response, client_session):
-    """The getter returns the device response unchanged."""
+    """The getter maps the device fields to CommercialLockCustomization."""
     response = load_fixture("gen4_panel/commercial_lock_customization_response.json")
     mocked_response.get(URL, payload=response)
     mill = Mill(ADDRESS, client_session)
 
-    assert await mill.fetch_commercial_lock_customization() == response
+    assert await mill.fetch_commercial_lock_customization() == (
+        CommercialLockCustomization(
+            enabled=False, min_temperature=23, max_temperature=21
+        )
+    )
+
     mocked_response.assert_called_once_with(method="GET", url=URL)
 
 
