@@ -113,12 +113,14 @@ class Mill:
         """Set operation mode to 'weekly program'."""
         await self._set_operation_mode(OperationMode.WEEKLY_PROGRAM)
 
-    async def fetch_operation_mode(self) -> dict:
-        """Get the operation mode setting.
+    async def fetch_operation_mode(self) -> OperationMode:
+        """Get the operation mode that the heater uses when it is on.
 
-        The value can differ from "operation_mode" in the control status.
+        This is never OperationMode.OFF. The control status shows if the
+        heater is off.
         """
-        return await self._get_request("operation-mode")
+        response = await self._get_request("operation-mode")
+        return OperationMode(response["mode"])
 
     async def set_operation_mode_off(self) -> None:
         """Set operation mode to 'off'."""
