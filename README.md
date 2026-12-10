@@ -27,6 +27,8 @@ These features are currently supported:
 - set open-window detection settings (`POST /open-window`)
 - read limited heating power (`GET /limited-heating-power`)
 - set limited heating power (`POST /limited-heating-power`)
+- read display temperature unit (`GET /display-unit`)
+- set display temperature unit (`POST /display-unit`)
 - read child lock (`GET /child-lock`)
 - set child lock (`POST /child-lock`)
 - read commercial lock temperature range (`GET /commercial-lock-customization`)
