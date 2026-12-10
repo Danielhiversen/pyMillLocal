@@ -27,6 +27,18 @@ class OperationMode(Enum):
     INDEPENDENT_DEVICE = "Independent device"
 
 
+class TemperatureType(Enum):
+    """Temperature type that has its own set temperature."""
+
+    # Used by "Independent device" and "Control individually"
+    NORMAL = "Normal"
+
+    # Used by the weekly program
+    COMFORT = "Comfort"
+    SLEEP = "Sleep"
+    AWAY = "Away"
+
+
 class OilHeaterPowerLevels(Enum):
     """Heater power setting by percentage."""
 
@@ -64,13 +76,29 @@ class Mill:
         """Return heater MAC address."""
         return self._status.get("mac_address")
 
-    async def set_target_temperature(self, target_temperature: float) -> None:
-        """Set target temperature."""
-        _LOGGER.debug("Setting target temperature to: '%s'", target_temperature)
+    async def fetch_target_temperature(
+        self, temperature_type: TemperatureType = TemperatureType.NORMAL
+    ) -> dict:
+        """Get the set temperature of a temperature type."""
+        return await self._get_request(
+            "set-temperature", payload={"type": temperature_type.value}
+        )
+
+    async def set_target_temperature(
+        self,
+        target_temperature: float,
+        temperature_type: TemperatureType = TemperatureType.NORMAL,
+    ) -> None:
+        """Set the set temperature of a temperature type."""
+        _LOGGER.debug(
+            "Setting %s target temperature to: '%s'",
+            temperature_type.value,
+            target_temperature,
+        )
         await self._post_request(
             command="set-temperature",
             payload={
-                "type": "Normal",
+                "type": temperature_type.value,
                 "value": target_temperature,
             },
         )
@@ -182,10 +210,16 @@ class Mill:
                     )
                     raise
 
-    async def _get_request(self, command: str) -> dict | None:
+    async def _get_request(
+        self, command: str, payload: dict | None = None
+    ) -> dict | None:
         """HTTP GET request to Mill Local Api."""
+        # Some endpoints read their GET parameters from a JSON body.
+        kwargs = {} if payload is None else {"data": json.dumps(payload)}
         async with asyncio.timeout(self._timeout_seconds):
-            async with self.websession.get(url=f"{self.url}/{command}") as response:
+            async with self.websession.get(
+                url=f"{self.url}/{command}", **kwargs
+            ) as response:
                 # Since body is not available when using raise_for_status=True, we use raise_for_status()
                 json_response = await response.json()
 
