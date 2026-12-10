@@ -14,9 +14,9 @@ Not all REST API endpoints are available through this module.
 These features are currently supported:
 
 - read device information summary (`GET /status`)
-- read detailed device state and control status (`GET /control-status`)
 - read predictive heating type (`GET /predictive-heating-type`)
 - set predictive heating type (`POST /predictive-heating-type`)
+- read detailed device state and control status (`GET /control-status`)
 - set target temperature for Normal type (`POST /set-temperature`)
 - set operation mode to `Control individually` and `Off` (`POST /operation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
