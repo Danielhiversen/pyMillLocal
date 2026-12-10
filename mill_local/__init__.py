@@ -172,6 +172,18 @@ class Mill:
         """Get current heater state and control status."""
         return await self._get_request("control-status")
 
+    async def fetch_controller_type(self) -> dict:
+        """Get the regulator type that controls the heating."""
+        return await self._get_request("controller-type")
+
+    async def fetch_pid_parameters(self) -> dict:
+        """Get the parameters of the PID regulator."""
+        return await self._get_request("pid-parameters")
+
+    async def fetch_hysteresis_parameters(self) -> dict:
+        """Get the parameters of the hysteresis regulator."""
+        return await self._get_request("hysteresis-parameters")
+
     async def fetch_temperature_calibration_offset(self) -> dict:
         """Get the current temperature calibration offset."""
         return await self._get_request("temperature-calibration-offset")
