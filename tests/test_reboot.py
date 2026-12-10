@@ -2,14 +2,8 @@
 
 from unittest.mock import patch
 
+import aiohttp
 import pytest
-from aiohttp import (
-    ClientConnectionError,
-    ClientResponseError,
-    ConnectionTimeoutError,
-    ServerDisconnectedError,
-    SocketTimeoutError,
-)
 
 from mill_local import Mill
 
@@ -30,7 +24,9 @@ async def test_reboot_sends_post(mocked_response, client_session):
     assert call["timeout"].sock_connect == 15
 
 
-@pytest.mark.parametrize("error", [SocketTimeoutError, ServerDisconnectedError])
+@pytest.mark.parametrize(
+    "error", [aiohttp.SocketTimeoutError, aiohttp.ServerDisconnectedError]
+)
 async def test_missing_answer_is_success(client_session, error):
     """The device reboots before it answers."""
     mill = Mill(ADDRESS, client_session)
@@ -38,7 +34,9 @@ async def test_missing_answer_is_success(client_session, error):
         await mill.reboot()
 
 
-@pytest.mark.parametrize("error", [ConnectionTimeoutError, ClientConnectionError])
+@pytest.mark.parametrize(
+    "error", [aiohttp.ConnectionTimeoutError, aiohttp.ClientConnectionError]
+)
 async def test_connect_errors_propagate(client_session, error):
     """An unreachable device must not look like a successful reboot."""
     mill = Mill(ADDRESS, client_session)
@@ -50,5 +48,5 @@ async def test_http_error_propagates(mocked_response, client_session):
     """An error answer from the device reaches the caller."""
     mocked_response.post(URL, status=404, body="Nothing matches the given URI")
     mill = Mill(ADDRESS, client_session)
-    with pytest.raises(ClientResponseError):
+    with pytest.raises(aiohttp.ClientResponseError):
         await mill.reboot()
