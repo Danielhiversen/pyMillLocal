@@ -21,6 +21,7 @@ These features are currently supported:
 - read vacation mode start and end time (`GET /vacation-mode`)
 - set vacation mode start and end time (`POST /vacation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
+- reboot the heater control unit (`POST /reboot`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
 - read open-window detection settings and state (`GET /open-window`)
 - set open-window detection settings (`POST /open-window`)
