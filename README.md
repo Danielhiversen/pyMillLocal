@@ -20,6 +20,7 @@ These features are currently supported:
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
 - read limited heating power (`GET /limited-heating-power`)
+- read operation mode (`GET /operation-mode`)
 - set limited heating power (`POST /limited-heating-power`)
 - read child lock (`GET /child-lock`)
 - set child lock (`POST /child-lock`)

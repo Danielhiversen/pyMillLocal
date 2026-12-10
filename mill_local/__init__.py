@@ -83,6 +83,13 @@ class Mill:
         """Set operation mode to 'weekly program'."""
         await self._set_operation_mode(OperationMode.WEEKLY_PROGRAM)
 
+    async def fetch_operation_mode(self) -> dict:
+        """Get the operation mode setting.
+
+        The value can differ from "operation_mode" in the control status.
+        """
+        return await self._get_request("operation-mode")
+
     async def set_operation_mode_off(self) -> None:
         """Set operation mode to 'off'."""
         await self._set_operation_mode(OperationMode.OFF)
