@@ -19,7 +19,8 @@ async def test_percentage_roundtrip(mocked_response, client_session, percentage)
     mocked_response.post(URL, payload={"status": "ok"})
     mocked_response.get(URL, payload=response)
     await mill.set_limited_heating_power(percentage)
-    assert await mill.fetch_limited_heating_power() == response
+    assert await mill.fetch_limited_heating_power() == percentage
+
     assert mocked_response.calls == [
         {
             "method": "POST",

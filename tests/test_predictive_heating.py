@@ -13,17 +13,13 @@ URL = f"http://{ADDRESS}/predictive-heating-type"
 
 
 async def test_fetch_predictive_heating_type(mocked_response, client_session):
-    """The device response maps to a PredictiveHeatingType value."""
+    """The getter returns the type as a PredictiveHeatingType."""
     response = load_fixture("gen4_panel/predictive_heating_type_response.json")
     mocked_response.get(URL, payload=response)
     mill = Mill(ADDRESS, client_session)
 
-    result = await mill.fetch_predictive_heating_type()
-    assert result == response
-    assert (
-        PredictiveHeatingType(result["predictive_heating_type"])
-        is PredictiveHeatingType.OFF
-    )
+    assert await mill.fetch_predictive_heating_type() is PredictiveHeatingType.OFF
+
     mocked_response.assert_called_once_with(method="GET", url=URL)
 
 

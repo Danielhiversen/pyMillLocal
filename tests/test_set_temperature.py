@@ -23,7 +23,7 @@ async def test_fetch_target_temperature(
     mocked_response.get(URL, payload=response)
     mill = Mill(ADDRESS, client_session)
 
-    assert await mill.fetch_target_temperature(temperature_type) == response
+    assert await mill.fetch_target_temperature(temperature_type) == response["value"]
     mocked_response.assert_called_once_with(
         method="GET", url=URL, data=json.dumps({"type": temperature_type.value})
     )
@@ -37,7 +37,8 @@ async def test_fetch_target_temperature_defaults_to_normal(
     mocked_response.get(URL, payload=response)
     mill = Mill(ADDRESS, client_session)
 
-    assert await mill.fetch_target_temperature() == response
+    assert await mill.fetch_target_temperature() == 20
+
     mocked_response.assert_called_once_with(
         method="GET", url=URL, data=json.dumps({"type": "Normal"})
     )
