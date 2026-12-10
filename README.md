@@ -18,6 +18,7 @@ These features are currently supported:
 - set target temperature for Normal type (`POST /set-temperature`)
 - set operation mode to `Control individually` and `Off` (`POST /operation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
+- reboot the heater control unit (`POST /reboot`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
 - read limited heating power (`GET /limited-heating-power`)
 - set limited heating power (`POST /limited-heating-power`)

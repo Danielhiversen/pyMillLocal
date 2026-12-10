@@ -10,6 +10,8 @@ from aiohttp import ClientSession
 
 _LOGGER = logging.getLogger(__name__)
 
+REBOOT_READ_TIMEOUT_SECONDS = 3
+
 
 class OperationMode(Enum):
     """Heater Operation Mode."""
@@ -95,6 +97,23 @@ class Mill:
         """Get status summary of the device."""
         self._status = await self._get_request("status")
         return self._status
+
+    async def reboot(self) -> None:
+        """Reboot the heater control unit. Settings are kept."""
+        # The device reboots before it answers. A read timeout or a closed
+        # connection means the request arrived. A connect failure still raises.
+        timeout = aiohttp.ClientTimeout(
+            total=None,
+            sock_connect=self._timeout_seconds,
+            sock_read=REBOOT_READ_TIMEOUT_SECONDS,
+        )
+        try:
+            async with self.websession.post(
+                url=f"{self.url}/reboot", timeout=timeout
+            ) as response:
+                response.raise_for_status()
+        except (aiohttp.SocketTimeoutError, aiohttp.ServerDisconnectedError):
+            pass
 
     async def fetch_heater_and_sensor_data(self) -> dict:
         """Get current heater state and control status."""
