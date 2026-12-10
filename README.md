@@ -17,6 +17,8 @@ These features are currently supported:
 - read detailed device state and control status (`GET /control-status`)
 - set target temperature for Normal type (`POST /set-temperature`)
 - set operation mode to `Control individually` and `Off` (`POST /operation-mode`)
+- read vacation mode start and end time (`GET /vacation-mode`)
+- set vacation mode start and end time (`POST /vacation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
 - read limited heating power (`GET /limited-heating-power`)
