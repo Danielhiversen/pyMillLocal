@@ -28,6 +28,7 @@ These features are currently supported:
 - read open-window detection settings and state (`GET /open-window`)
 - set open-window detection settings (`POST /open-window`)
 - read limited heating power (`GET /limited-heating-power`)
+- read operation mode (`GET /operation-mode`)
 - set limited heating power (`POST /limited-heating-power`)
 - read display temperature unit (`GET /display-unit`)
 - set display temperature unit (`POST /display-unit`)
