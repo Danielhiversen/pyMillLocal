@@ -20,6 +20,8 @@ These features are currently supported:
 - set operation mode to `Control individually` and `Off` (`POST /operation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
+- read open-window detection settings and state (`GET /open-window`)
+- set open-window detection settings (`POST /open-window`)
 - read limited heating power (`GET /limited-heating-power`)
 - set limited heating power (`POST /limited-heating-power`)
 - read child lock (`GET /child-lock`)
