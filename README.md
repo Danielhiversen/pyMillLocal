@@ -15,7 +15,8 @@ These features are currently supported:
 
 - read device information summary (`GET /status`)
 - read detailed device state and control status (`GET /control-status`)
-- set target temperature for Normal type (`POST /set-temperature`)
+- read target temperature for Normal, Comfort, Sleep and Away types (`GET /set-temperature`)
+- set target temperature for Normal, Comfort, Sleep and Away types (`POST /set-temperature`)
 - set operation mode to `Control individually` and `Off` (`POST /operation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
