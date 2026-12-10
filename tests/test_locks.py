@@ -41,7 +41,9 @@ async def test_set_lock(mocked_response, client_session, lock, enabled):
 
 
 @pytest.mark.parametrize("lock", LOCKS)
-@pytest.mark.parametrize("enabled", [0, 1, -1, 0.0, 1.0, "true", "false", "", None, [], {}])
+@pytest.mark.parametrize(
+    "enabled", [0, 1, -1, 0.0, 1.0, "true", "false", "", None, [], {}]
+)
 async def test_invalid_state_never_calls_device(
     mocked_response, client_session, lock, enabled
 ):
