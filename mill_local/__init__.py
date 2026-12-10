@@ -36,6 +36,14 @@ class OilHeaterPowerLevels(Enum):
     OFF = 0
 
 
+class DisplayUnit(Enum):
+    """Temperature unit on the heater display."""
+
+    CELSIUS = "Celsius"
+    # The firmware uses this spelling
+    FAHRENHEIT = "Farenheit"
+
+
 class Mill:
     """Mill data handler."""
 
@@ -103,6 +111,14 @@ class Mill:
     async def fetch_temperature_calibration_offset(self) -> dict:
         """Get the current temperature calibration offset."""
         return await self._get_request("temperature-calibration-offset")
+
+    async def fetch_display_unit(self) -> dict:
+        """Get the temperature unit on the display."""
+        return await self._get_request("display-unit")
+
+    async def set_display_unit(self, unit: DisplayUnit) -> None:
+        """Set the temperature unit on the display."""
+        await self._post_request(command="display-unit", payload={"value": unit.value})
 
     async def fetch_limited_heating_power(self) -> dict:
         """Read the percentage power limit on supported panel/storage heaters."""
