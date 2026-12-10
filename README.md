@@ -29,6 +29,8 @@ These features are currently supported:
 - set limited heating power (`POST /limited-heating-power`)
 - read child lock (`GET /child-lock`)
 - set child lock (`POST /child-lock`)
+- read commercial lock temperature range (`GET /commercial-lock-customization`)
+- set commercial lock temperature range (`POST /commercial-lock-customization`)
 - read commercial lock (`GET /commercial-lock`)
 - set commercial lock (`POST /commercial-lock`)
 - read cloud communication state (`GET /cloud-communication`)

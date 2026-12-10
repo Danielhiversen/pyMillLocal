@@ -197,6 +197,23 @@ class Mill:
             raise ValueError("Child-lock state must be a boolean")
         await self._post_request(command="child-lock", payload={"value": enabled})
 
+    async def fetch_commercial_lock_customization(self) -> dict:
+        """Get the temperature range allowed while the commercial lock is on."""
+        return await self._get_request("commercial-lock-customization")
+
+    async def set_commercial_lock_customization(
+        self, *, enabled: bool, min_temperature: float, max_temperature: float
+    ) -> None:
+        """Set the temperature range allowed while the commercial lock is on."""
+        await self._post_request(
+            command="commercial-lock-customization",
+            payload={
+                "enabled": enabled,
+                "min_allowed_temp_in_commercial_lock": min_temperature,
+                "max_allowed_temp_in_commercial_lock": max_temperature,
+            },
+        )
+
     async def fetch_commercial_lock(self) -> dict:
         """Get the commercial-lock status."""
         return await self._get_request("commercial-lock")
