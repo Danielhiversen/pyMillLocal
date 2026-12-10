@@ -44,6 +44,32 @@ These features are currently supported:
 - read cloud communication state (`GET /cloud-communication`)
 - set cloud communication state (`POST /cloud-communication`)
 
+## Observed feature support
+
+`supports_child_lock` and `supports_commercial_lock` become `True` after
+`fetch_heater_and_sensor_data()` returns a recognized `lock_active` value,
+including `No lock`. Both locks are common API functions, with no model filter
+or extra requests. Until observed, these properties are `None` (unknown), not
+`False`. Missing or unfamiliar lock states do not erase previously observed
+support; callers must still check the current response for availability.
+
+`fetch_optional_limited_heating_power()` returns an integer from 10 to 100 and
+sets `supports_limited_heating_power` to `True`. An HTTP 404, including an HTML
+response, sets it to `False` and returns `None`. Further optional reads skip
+the unsupported endpoint. Other HTTP and transport errors propagate; malformed
+successful payloads raise `ValueError`. These failures leave support unchanged
+and allow retry. Before discovery, support is `None`. Unknown model names do
+not prevent discovery, and no setting is written during discovery.
+
+Observations belong to each `Mill` instance. `connect()` resets them, as does a
+`get_status()` response with a changed name, MAC address or API version.
+Status is not refreshed automatically; reconnect after firmware changes to
+rediscover support even when the API version stays the same. Properties make
+no requests and describe observed support, not current availability or a
+guarantee that writes will succeed. The existing strict
+`fetch_limited_heating_power()` retains its return/error behavior and does not
+use or update the optional getter's support cache.
+
 ## Install
 
 ```bash

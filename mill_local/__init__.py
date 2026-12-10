@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from http import HTTPStatus
 
 import aiohttp.client_exceptions
 from aiohttp import ClientSession
@@ -149,6 +150,28 @@ class Mill:
         self.url = "http://" + self.device_ip
         self._timeout_seconds = timeout_seconds
         self._status = {}
+        self._supports_locks: bool | None = None
+        self._supports_limited_heating_power: bool | None = None
+
+    @property
+    def supports_child_lock(self) -> bool | None:
+        """Return True after observing lock status, or None if not yet known."""
+        return self._supports_locks
+
+    @property
+    def supports_commercial_lock(self) -> bool | None:
+        """Return True after observing lock status, or None if not yet known."""
+        return self._supports_locks
+
+    @property
+    def supports_limited_heating_power(self) -> bool | None:
+        """Return support observed by the optional getter, or None if unknown."""
+        return self._supports_limited_heating_power
+
+    def _reset_capabilities(self) -> None:
+        """Forget observations from a previous connection or device version."""
+        self._supports_locks = None
+        self._supports_limited_heating_power = None
 
     @property
     def version(self) -> str:
@@ -243,6 +266,7 @@ class Mill:
 
     async def connect(self) -> dict:
         """Connect to the device and return its status."""
+        self._reset_capabilities()
         return await self.get_status()
 
     async def fetch_predictive_heating_type(self) -> PredictiveHeatingType:
@@ -261,7 +285,13 @@ class Mill:
 
     async def get_status(self) -> dict:
         """Get status summary of the device."""
-        self._status = await self._get_request("status")
+        status = await self._get_request("status")
+        if any(
+            status.get(key) != self._status.get(key)
+            for key in ("name", "mac_address", "version")
+        ):
+            self._reset_capabilities()
+        self._status = status
         return self._status
 
     async def reboot(self) -> None:
@@ -283,7 +313,14 @@ class Mill:
 
     async def fetch_heater_and_sensor_data(self) -> dict:
         """Get current heater state and control status."""
-        return await self._get_request("control-status")
+        response = await self._get_request("control-status")
+        if isinstance(response, dict) and response.get("lock_active") in (
+            "No lock",
+            "Child lock",
+            "Commercial lock",
+        ):
+            self._supports_locks = True
+        return response
 
     async def fetch_controller_type(self) -> ControllerType:
         """Get the regulator type that controls the heating."""
@@ -326,6 +363,37 @@ class Mill:
         """Read the percentage power limit on supported panel/storage heaters."""
         response = await self._get_request("limited-heating-power")
         return response["limited_heating_power"]
+
+    async def fetch_optional_limited_heating_power(self) -> int | None:
+        """Read the limit, or return None when the endpoint is unsupported.
+
+        Cache HTTP 404 until reconnect or an observed identity/version change.
+        Other errors propagate and can be retried without losing known support.
+        Malformed successful responses raise ValueError. No writes are made.
+        """
+        if self._supports_limited_heating_power is False:
+            return None
+        try:
+            percentage = await self.fetch_limited_heating_power()
+        except aiohttp.ClientResponseError as err:
+            # Includes ContentTypeError for devices returning an HTML 404.
+            if isinstance(err, aiohttp.ContentTypeError) and 200 <= err.status < 300:
+                raise ValueError("Invalid heating power limit response") from err
+            if err.status != HTTPStatus.NOT_FOUND:
+                raise
+            self._supports_limited_heating_power = False
+            return None
+        except (KeyError, TypeError, ValueError) as err:
+            raise ValueError("Invalid heating power limit response") from err
+
+        if (
+            isinstance(percentage, bool)
+            or not isinstance(percentage, int)
+            or not 10 <= percentage <= 100
+        ):
+            raise ValueError("Invalid heating power limit response")
+        self._supports_limited_heating_power = True
+        return percentage
 
     async def set_limited_heating_power(self, percentage: int) -> None:
         """Set a panel/storage heater's power limit to 10–100 percent.
