@@ -101,11 +101,12 @@ class Mill:
 
     async def fetch_target_temperature(
         self, temperature_type: TemperatureType = TemperatureType.NORMAL
-    ) -> dict:
-        """Get the set temperature of a temperature type."""
-        return await self._get_request(
+    ) -> float:
+        """Get the set temperature of a temperature type, in degrees Celsius."""
+        response = await self._get_request(
             "set-temperature", payload={"type": temperature_type.value}
         )
+        return response["value"]
 
     async def set_target_temperature(
         self,
@@ -168,9 +169,10 @@ class Mill:
         """Connect to the device and return its status."""
         return await self.get_status()
 
-    async def fetch_predictive_heating_type(self) -> dict:
+    async def fetch_predictive_heating_type(self) -> PredictiveHeatingType:
         """Get the predictive heating type."""
-        return await self._get_request("predictive-heating-type")
+        response = await self._get_request("predictive-heating-type")
+        return PredictiveHeatingType(response["predictive_heating_type"])
 
     async def set_predictive_heating_type(
         self, predictive_heating_type: PredictiveHeatingType
@@ -223,17 +225,19 @@ class Mill:
         """Get the current temperature calibration offset."""
         return await self._get_request("temperature-calibration-offset")
 
-    async def fetch_display_unit(self) -> dict:
+    async def fetch_display_unit(self) -> DisplayUnit:
         """Get the temperature unit on the display."""
-        return await self._get_request("display-unit")
+        response = await self._get_request("display-unit")
+        return DisplayUnit(response["value"])
 
     async def set_display_unit(self, unit: DisplayUnit) -> None:
         """Set the temperature unit on the display."""
         await self._post_request(command="display-unit", payload={"value": unit.value})
 
-    async def fetch_limited_heating_power(self) -> dict:
+    async def fetch_limited_heating_power(self) -> int:
         """Read the percentage power limit on supported panel/storage heaters."""
-        return await self._get_request("limited-heating-power")
+        response = await self._get_request("limited-heating-power")
+        return response["limited_heating_power"]
 
     async def set_limited_heating_power(self, percentage: int) -> None:
         """Set a panel/storage heater's power limit to 10–100 percent.
@@ -250,9 +254,10 @@ class Mill:
             payload={"limited_heating_power": percentage},
         )
 
-    async def fetch_child_lock(self) -> dict:
-        """Get the child-lock status."""
-        return await self._get_request("child-lock")
+    async def fetch_child_lock(self) -> bool:
+        """Get whether the child lock is on."""
+        response = await self._get_request("child-lock")
+        return response["value"]
 
     async def set_child_lock(self, enabled: bool) -> None:
         """Enable or disable the child lock."""
@@ -277,9 +282,10 @@ class Mill:
             },
         )
 
-    async def fetch_commercial_lock(self) -> dict:
-        """Get the commercial-lock status."""
-        return await self._get_request("commercial-lock")
+    async def fetch_commercial_lock(self) -> bool:
+        """Get whether the commercial lock is on."""
+        response = await self._get_request("commercial-lock")
+        return response["value"]
 
     async def set_commercial_lock(self, enabled: bool) -> None:
         """Enable or disable the commercial lock."""
@@ -287,9 +293,10 @@ class Mill:
             raise ValueError("Commercial-lock state must be a boolean")
         await self._post_request(command="commercial-lock", payload={"value": enabled})
 
-    async def fetch_cloud_communication(self) -> dict:
+    async def fetch_cloud_communication(self) -> bool:
         """Get whether the device communicates with the Mill cloud."""
-        return await self._get_request("cloud-communication")
+        response = await self._get_request("cloud-communication")
+        return response["value"]
 
     async def set_cloud_communication(self, enabled: bool) -> None:
         """Enable or disable communication with the Mill cloud."""

@@ -16,13 +16,14 @@ LOCKS = ["child", "commercial"]
 @pytest.mark.parametrize("lock", LOCKS)
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_read_lock(mocked_response, client_session, lock, enabled):
-    """Both getters return the endpoint response without changing the device."""
+    """Both getters return the lock state as a bool."""
     url = f"http://{ADDRESS}/{lock}-lock"
     response = {"value": enabled, "status": "ok"}
     mocked_response.get(url, payload=response)
     mill = Mill(ADDRESS, client_session)
 
-    assert await getattr(mill, f"fetch_{lock}_lock")() == response
+    assert await getattr(mill, f"fetch_{lock}_lock")() is enabled
+
     mocked_response.assert_called_once_with(method="GET", url=url)
 
 

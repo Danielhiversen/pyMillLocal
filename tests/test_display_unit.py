@@ -20,14 +20,13 @@ URL = f"http://{ADDRESS}/display-unit"
     ],
 )
 async def test_fetch_display_unit(mocked_response, client_session, fixture, unit):
-    """The device response maps to a DisplayUnit value."""
+    """The getter returns the unit as a DisplayUnit."""
     response = load_fixture(f"gen4_panel/{fixture}")
     mocked_response.get(URL, payload=response)
     mill = Mill(ADDRESS, client_session)
 
-    result = await mill.fetch_display_unit()
-    assert result == response
-    assert DisplayUnit(result["value"]) is unit
+    assert await mill.fetch_display_unit() is unit
+
     mocked_response.assert_called_once_with(method="GET", url=URL)
 
 

@@ -13,12 +13,13 @@ URL = f"http://{ADDRESS}/cloud-communication"
 
 
 async def test_fetch_cloud_communication(mocked_response, client_session):
-    """The getter returns the device response unchanged."""
+    """The getter returns the state as a bool."""
     response = load_fixture("gen4_panel/cloud_communication_response.json")
     mocked_response.get(URL, payload=response)
     mill = Mill(ADDRESS, client_session)
 
-    assert await mill.fetch_cloud_communication() == response
+    assert await mill.fetch_cloud_communication() is True
+
     mocked_response.assert_called_once_with(method="GET", url=URL)
 
 
