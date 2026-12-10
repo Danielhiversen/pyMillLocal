@@ -21,6 +21,10 @@ These features are currently supported:
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
 - read limited heating power (`GET /limited-heating-power`)
 - set limited heating power (`POST /limited-heating-power`)
+- read child lock (`GET /child-lock`)
+- set child lock (`POST /child-lock`)
+- read commercial lock (`GET /commercial-lock`)
+- set commercial lock (`POST /commercial-lock`)
 
 ## Install
 
