@@ -3,6 +3,8 @@
 import asyncio
 import json
 import logging
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 import aiohttp.client_exceptions
@@ -69,6 +71,70 @@ class DisplayUnit(Enum):
     CELSIUS = "Celsius"
     # The firmware uses this spelling
     FAHRENHEIT = "Farenheit"
+
+
+class ControllerType(Enum):
+    """Regulator that controls the heating."""
+
+    PID = "pid"
+    HYSTERESIS = "hysteresis"
+
+
+@dataclass(frozen=True)
+class PidParameters:
+    """Parameters of the PID regulator."""
+
+    kp: float
+    ki: float
+    kd: float
+    kd_filter_n: float
+    windup_limit_percentage: float
+
+
+@dataclass(frozen=True)
+class HysteresisParameters:
+    """Parameters of the hysteresis regulator, in degrees Celsius."""
+
+    upper: float
+    lower: float
+
+
+@dataclass(frozen=True)
+class OpenWindowSettings:
+    """Open-window detection settings and state."""
+
+    enabled: bool
+    # True while a window is detected as open and the heater does not heat
+    active: bool
+    drop_temperature_threshold: float
+    drop_time_range: timedelta
+    increase_temperature_threshold: float
+    increase_time_range: timedelta
+    max_time: timedelta
+
+
+@dataclass(frozen=True)
+class CommercialLockCustomization:
+    """Temperature range allowed while the commercial lock is on."""
+
+    enabled: bool
+    min_temperature: float
+    max_temperature: float
+
+
+@dataclass(frozen=True)
+class VacationMode:
+    """Vacation mode period. Both are None when vacation mode is off."""
+
+    start: datetime | None
+    end: datetime | None
+
+
+def _from_unix_minutes(minutes: int) -> datetime | None:
+    """Convert Unix time in minutes from the device. The device uses 0 for no time."""
+    if minutes == 0:
+        return None
+    return datetime.fromtimestamp(minutes * 60, tz=UTC)
 
 
 class Mill:
@@ -148,21 +214,31 @@ class Mill:
         """Set operation mode to 'off'."""
         await self._set_operation_mode(OperationMode.OFF)
 
-    async def fetch_vacation_mode(self) -> dict:
-        """Get the vacation mode start and end time."""
-        return await self._get_request("vacation-mode")
+    async def fetch_vacation_mode(self) -> VacationMode:
+        """Get the vacation mode period."""
+        response = await self._get_request("vacation-mode")
+        return VacationMode(
+            start=_from_unix_minutes(response["start_timestamp"]),
+            end=_from_unix_minutes(response["end_timestamp"]),
+        )
 
-    async def set_vacation_mode(self, start_timestamp: int, end_timestamp: int) -> None:
-        """Set the vacation mode start and end time.
-
-        Times are Unix time in minutes. Use 0 for both to turn vacation mode off.
-        """
+    async def set_vacation_mode(self, start: datetime, end: datetime) -> None:
+        """Set the vacation mode period. Both times must have a time zone."""
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("Vacation mode times must have a time zone")
         await self._post_request(
             command="vacation-mode",
             payload={
-                "start_timestamp": start_timestamp,
-                "end_timestamp": end_timestamp,
+                "start_timestamp": int(start.timestamp() // 60),
+                "end_timestamp": int(end.timestamp() // 60),
             },
+        )
+
+    async def disable_vacation_mode(self) -> None:
+        """Turn vacation mode off."""
+        await self._post_request(
+            command="vacation-mode",
+            payload={"start_timestamp": 0, "end_timestamp": 0},
         )
 
     async def connect(self) -> dict:
@@ -209,17 +285,29 @@ class Mill:
         """Get current heater state and control status."""
         return await self._get_request("control-status")
 
-    async def fetch_controller_type(self) -> dict:
+    async def fetch_controller_type(self) -> ControllerType:
         """Get the regulator type that controls the heating."""
-        return await self._get_request("controller-type")
+        response = await self._get_request("controller-type")
+        return ControllerType(response["regulator_type"])
 
-    async def fetch_pid_parameters(self) -> dict:
+    async def fetch_pid_parameters(self) -> PidParameters:
         """Get the parameters of the PID regulator."""
-        return await self._get_request("pid-parameters")
+        response = await self._get_request("pid-parameters")
+        return PidParameters(
+            kp=response["kp"],
+            ki=response["ki"],
+            kd=response["kd"],
+            kd_filter_n=response["kd_filter_N"],
+            windup_limit_percentage=response["windup_limit_percentage"],
+        )
 
-    async def fetch_hysteresis_parameters(self) -> dict:
+    async def fetch_hysteresis_parameters(self) -> HysteresisParameters:
         """Get the parameters of the hysteresis regulator."""
-        return await self._get_request("hysteresis-parameters")
+        response = await self._get_request("hysteresis-parameters")
+        return HysteresisParameters(
+            upper=response["temp_hysteresis_upper"],
+            lower=response["temp_hysteresis_lower"],
+        )
 
     async def fetch_temperature_calibration_offset(self) -> dict:
         """Get the current temperature calibration offset."""
@@ -265,9 +353,16 @@ class Mill:
             raise ValueError("Child-lock state must be a boolean")
         await self._post_request(command="child-lock", payload={"value": enabled})
 
-    async def fetch_commercial_lock_customization(self) -> dict:
+    async def fetch_commercial_lock_customization(
+        self,
+    ) -> CommercialLockCustomization:
         """Get the temperature range allowed while the commercial lock is on."""
-        return await self._get_request("commercial-lock-customization")
+        response = await self._get_request("commercial-lock-customization")
+        return CommercialLockCustomization(
+            enabled=response["enabled"],
+            min_temperature=response["min_allowed_temp_in_commercial_lock"],
+            max_temperature=response["max_allowed_temp_in_commercial_lock"],
+        )
 
     async def set_commercial_lock_customization(
         self, *, enabled: bool, min_temperature: float, max_temperature: float
@@ -313,23 +408,32 @@ class Mill:
             command="temperature-calibration-offset", payload={"value": offset}
         )
 
-    async def fetch_open_window(self) -> dict:
+    async def fetch_open_window(self) -> OpenWindowSettings:
         """Get the open-window detection settings and state."""
-        return await self._get_request("open-window")
+        response = await self._get_request("open-window")
+        return OpenWindowSettings(
+            enabled=response["enabled"],
+            active=response["active_now"],
+            drop_temperature_threshold=response["drop_temperature_threshold"],
+            drop_time_range=timedelta(seconds=response["drop_time_range"]),
+            increase_temperature_threshold=response["increase_temperature_threshold"],
+            increase_time_range=timedelta(seconds=response["increase_time_range"]),
+            max_time=timedelta(seconds=response["max_time"]),
+        )
 
     async def set_open_window(
         self,
         *,
         enabled: bool,
         drop_temperature_threshold: float,
-        drop_time_range: int,
+        drop_time_range: timedelta,
         increase_temperature_threshold: float,
-        increase_time_range: int,
-        max_time: int,
+        increase_time_range: timedelta,
+        max_time: timedelta,
     ) -> None:
         """Set the open-window detection settings.
 
-        Thresholds are in degrees Celsius. Times are in seconds.
+        Thresholds are in degrees Celsius.
         """
         # The device rejects the request unless every setting is present.
         await self._post_request(
@@ -337,10 +441,10 @@ class Mill:
             payload={
                 "enabled": enabled,
                 "drop_temperature_threshold": drop_temperature_threshold,
-                "drop_time_range": drop_time_range,
+                "drop_time_range": int(drop_time_range.total_seconds()),
                 "increase_temperature_threshold": increase_temperature_threshold,
-                "increase_time_range": increase_time_range,
-                "max_time": max_time,
+                "increase_time_range": int(increase_time_range.total_seconds()),
+                "max_time": int(max_time.total_seconds()),
             },
         )
 
