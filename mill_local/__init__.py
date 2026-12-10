@@ -143,6 +143,18 @@ class Mill:
             raise ValueError("Commercial-lock state must be a boolean")
         await self._post_request(command="commercial-lock", payload={"value": enabled})
 
+    async def fetch_cloud_communication(self) -> dict:
+        """Get whether the device communicates with the Mill cloud."""
+        return await self._get_request("cloud-communication")
+
+    async def set_cloud_communication(self, enabled: bool) -> None:
+        """Enable or disable communication with the Mill cloud."""
+        if not isinstance(enabled, bool):
+            raise ValueError("Cloud-communication state must be a boolean")
+        await self._post_request(
+            command="cloud-communication", payload={"value": enabled}
+        )
+
     async def set_temperature_calibration_offset(self, offset: float) -> None:
         """Set the temperature calibration offset."""
         _LOGGER.debug("Setting temperature calibration offset to: '%s'", offset)

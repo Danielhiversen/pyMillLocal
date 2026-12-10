@@ -25,6 +25,8 @@ These features are currently supported:
 - set child lock (`POST /child-lock`)
 - read commercial lock (`GET /commercial-lock`)
 - set commercial lock (`POST /commercial-lock`)
+- read cloud communication state (`GET /cloud-communication`)
+- set cloud communication state (`POST /cloud-communication`)
 
 ## Install
 
