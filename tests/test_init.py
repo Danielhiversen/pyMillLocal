@@ -5,7 +5,7 @@ import json
 import pytest
 from aiohttp import ClientResponseError
 
-from mill_local import Mill, MillOilHeater, OperationMode, OilHeaterPowerLevels
+from mill_local import Mill, MillOilHeater, OilHeaterPowerLevels, OperationMode
 
 device_ip = "192.168.2.123"
 local_api_url = f"http://{device_ip}"
