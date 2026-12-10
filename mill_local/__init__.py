@@ -11,6 +11,19 @@ from aiohttp import ClientSession
 _LOGGER = logging.getLogger(__name__)
 
 
+class PredictiveHeatingType(Enum):
+    """How early the heater starts heating for the next weekly program step."""
+
+    # Change the temperature exactly at the weekly program step
+    OFF = "Off"
+
+    # Start early, with a fixed time for each degree Celsius
+    SIMPLE = "Simple"
+
+    # Start early, with a time from a room model that the heater learns
+    ADVANCED = "Advanced"
+
+
 class OperationMode(Enum):
     """Heater Operation Mode."""
 
@@ -90,6 +103,19 @@ class Mill:
     async def connect(self) -> dict:
         """Connect to the device and return its status."""
         return await self.get_status()
+
+    async def fetch_predictive_heating_type(self) -> dict:
+        """Get the predictive heating type."""
+        return await self._get_request("predictive-heating-type")
+
+    async def set_predictive_heating_type(
+        self, predictive_heating_type: PredictiveHeatingType
+    ) -> None:
+        """Set the predictive heating type."""
+        await self._post_request(
+            command="predictive-heating-type",
+            payload={"predictive_heating_type": predictive_heating_type.value},
+        )
 
     async def get_status(self) -> dict:
         """Get status summary of the device."""
