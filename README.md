@@ -15,10 +15,15 @@ These features are currently supported:
 
 - read device information summary (`GET /status`)
 - read detailed device state and control status (`GET /control-status`)
-- set target temperature for Normal type (`POST /set-temperature`)
+- read target temperature for Normal, Comfort, Sleep and Away types (`GET /set-temperature`)
+- set target temperature for Normal, Comfort, Sleep and Away types (`POST /set-temperature`)
 - set operation mode to `Control individually` and `Off` (`POST /operation-mode`)
+- read vacation mode start and end time (`GET /vacation-mode`)
+- set vacation mode start and end time (`POST /vacation-mode`)
 - read temperature calibration offset (`GET /temperature-calibration-offset`)
 - set temperature calibration offset (`POST /temperature-calibration-offset`)
+- read open-window detection settings and state (`GET /open-window`)
+- set open-window detection settings (`POST /open-window`)
 - read limited heating power (`GET /limited-heating-power`)
 - set limited heating power (`POST /limited-heating-power`)
 - read child lock (`GET /child-lock`)
@@ -27,6 +32,8 @@ These features are currently supported:
 - set commercial lock temperature range (`POST /commercial-lock-customization`)
 - read commercial lock (`GET /commercial-lock`)
 - set commercial lock (`POST /commercial-lock`)
+- read cloud communication state (`GET /cloud-communication`)
+- set cloud communication state (`POST /cloud-communication`)
 
 ## Install
 

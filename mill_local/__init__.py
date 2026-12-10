@@ -27,6 +27,18 @@ class OperationMode(Enum):
     INDEPENDENT_DEVICE = "Independent device"
 
 
+class TemperatureType(Enum):
+    """Temperature type that has its own set temperature."""
+
+    # Used by "Independent device" and "Control individually"
+    NORMAL = "Normal"
+
+    # Used by the weekly program
+    COMFORT = "Comfort"
+    SLEEP = "Sleep"
+    AWAY = "Away"
+
+
 class OilHeaterPowerLevels(Enum):
     """Heater power setting by percentage."""
 
@@ -64,13 +76,29 @@ class Mill:
         """Return heater MAC address."""
         return self._status.get("mac_address")
 
-    async def set_target_temperature(self, target_temperature: float) -> None:
-        """Set target temperature."""
-        _LOGGER.debug("Setting target temperature to: '%s'", target_temperature)
+    async def fetch_target_temperature(
+        self, temperature_type: TemperatureType = TemperatureType.NORMAL
+    ) -> dict:
+        """Get the set temperature of a temperature type."""
+        return await self._get_request(
+            "set-temperature", payload={"type": temperature_type.value}
+        )
+
+    async def set_target_temperature(
+        self,
+        target_temperature: float,
+        temperature_type: TemperatureType = TemperatureType.NORMAL,
+    ) -> None:
+        """Set the set temperature of a temperature type."""
+        _LOGGER.debug(
+            "Setting %s target temperature to: '%s'",
+            temperature_type.value,
+            target_temperature,
+        )
         await self._post_request(
             command="set-temperature",
             payload={
-                "type": "Normal",
+                "type": temperature_type.value,
                 "value": target_temperature,
             },
         )
@@ -86,6 +114,23 @@ class Mill:
     async def set_operation_mode_off(self) -> None:
         """Set operation mode to 'off'."""
         await self._set_operation_mode(OperationMode.OFF)
+
+    async def fetch_vacation_mode(self) -> dict:
+        """Get the vacation mode start and end time."""
+        return await self._get_request("vacation-mode")
+
+    async def set_vacation_mode(self, start_timestamp: int, end_timestamp: int) -> None:
+        """Set the vacation mode start and end time.
+
+        Times are Unix time in minutes. Use 0 for both to turn vacation mode off.
+        """
+        await self._post_request(
+            command="vacation-mode",
+            payload={
+                "start_timestamp": start_timestamp,
+                "end_timestamp": end_timestamp,
+            },
+        )
 
     async def connect(self) -> dict:
         """Connect to the device and return its status."""
@@ -160,11 +205,54 @@ class Mill:
             raise ValueError("Commercial-lock state must be a boolean")
         await self._post_request(command="commercial-lock", payload={"value": enabled})
 
+    async def fetch_cloud_communication(self) -> dict:
+        """Get whether the device communicates with the Mill cloud."""
+        return await self._get_request("cloud-communication")
+
+    async def set_cloud_communication(self, enabled: bool) -> None:
+        """Enable or disable communication with the Mill cloud."""
+        if not isinstance(enabled, bool):
+            raise ValueError("Cloud-communication state must be a boolean")
+        await self._post_request(
+            command="cloud-communication", payload={"value": enabled}
+        )
+
     async def set_temperature_calibration_offset(self, offset: float) -> None:
         """Set the temperature calibration offset."""
         _LOGGER.debug("Setting temperature calibration offset to: '%s'", offset)
         await self._post_request(
             command="temperature-calibration-offset", payload={"value": offset}
+        )
+
+    async def fetch_open_window(self) -> dict:
+        """Get the open-window detection settings and state."""
+        return await self._get_request("open-window")
+
+    async def set_open_window(
+        self,
+        *,
+        enabled: bool,
+        drop_temperature_threshold: float,
+        drop_time_range: int,
+        increase_temperature_threshold: float,
+        increase_time_range: int,
+        max_time: int,
+    ) -> None:
+        """Set the open-window detection settings.
+
+        Thresholds are in degrees Celsius. Times are in seconds.
+        """
+        # The device rejects the request unless every setting is present.
+        await self._post_request(
+            command="open-window",
+            payload={
+                "enabled": enabled,
+                "drop_temperature_threshold": drop_temperature_threshold,
+                "drop_time_range": drop_time_range,
+                "increase_temperature_threshold": increase_temperature_threshold,
+                "increase_time_range": increase_time_range,
+                "max_time": max_time,
+            },
         )
 
     async def _set_operation_mode(self, mode: OperationMode) -> None:
@@ -199,10 +287,16 @@ class Mill:
                     )
                     raise
 
-    async def _get_request(self, command: str) -> dict | None:
+    async def _get_request(
+        self, command: str, payload: dict | None = None
+    ) -> dict | None:
         """HTTP GET request to Mill Local Api."""
+        # Some endpoints read their GET parameters from a JSON body.
+        kwargs = {} if payload is None else {"data": json.dumps(payload)}
         async with asyncio.timeout(self._timeout_seconds):
-            async with self.websession.get(url=f"{self.url}/{command}") as response:
+            async with self.websession.get(
+                url=f"{self.url}/{command}", **kwargs
+            ) as response:
                 # Since body is not available when using raise_for_status=True, we use raise_for_status()
                 json_response = await response.json()
 
